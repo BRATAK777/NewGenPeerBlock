@@ -20,6 +20,13 @@
                       CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
             <MenuItem Header="Copier l'adresse" Command="{Binding Whitelist.CopyRowCommand}"
                       CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <Separator Background="{DynamicResource LineBrush}" Margin="10,4"/>
+            <MenuItem Header="Vérifier sur AbuseIPDB (signalements d'abus)" Command="{Binding Whitelist.CheckAbuseIpdbCommand}"
+                      CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="Vérifier sur VirusTotal (réputation)" Command="{Binding Whitelist.CheckVirusTotalCommand}"
+                      CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="Vérifier sur Shodan (ports ouverts)" Command="{Binding Whitelist.CheckShodanCommand}"
+                      CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
         </ContextMenu>
         <!-- Une ligne de classement du tableau de bord : nom et nombre en texte, barre proportionnelle dessous -->
         <DataTemplate x:Key="BarRowTemplate">

@@ -28,6 +28,9 @@ public sealed class WhitelistViewModel : ObservableObject
         RemoveWhitelistCommand = new RelayCommand(RemoveAsync, () => !isBusy() && SelectedWhitelistEntry is not null, showError);
         AddRowCommand = new RelayCommand<object>(AddRowAsync, row => !isBusy() && AddressOf(row) is not null, showError);
         CopyRowCommand = new RelayCommand<object>(CopyRow, row => AddressOf(row) is not null);
+        CheckAbuseIpdbCommand = OnlineCheck("https://www.abuseipdb.com/check/{0}");
+        CheckVirusTotalCommand = OnlineCheck("https://www.virustotal.com/gui/ip-address/{0}");
+        CheckShodanCommand = OnlineCheck("https://www.shodan.io/host/{0}");
     }
 
     public ObservableCollection<string> WhitelistEntries { get; } = [];
@@ -43,6 +46,27 @@ public sealed class WhitelistViewModel : ObservableObject
 
     /// <summary>Clic droit : copier l'adresse distante.</summary>
     public RelayCommand<object> CopyRowCommand { get; }
+
+    // ---- Clic droit → « Vérifier l'adresse en ligne » ----
+    // La page publique du service s'ouvre dans le navigateur : pas de compte ni de clé API. En démo, une adresse bloquée
+    // par Feodo y apparaît signalée comme serveur de botnet ; une adresse de level1 se révèle souvent chez Amazon ou Google.
+
+    /// <summary>AbuseIPDB : les signalements d'abus envoyés par d'autres administrateurs (scans, attaques, spam).</summary>
+    public RelayCommand<object> CheckAbuseIpdbCommand { get; }
+
+    /// <summary>VirusTotal : l'avis de dizaines de moteurs antivirus et de listes de réputation.</summary>
+    public RelayCommand<object> CheckVirusTotalCommand { get; }
+
+    /// <summary>Shodan : les ports et services ouverts que la machine expose sur Internet.</summary>
+    public RelayCommand<object> CheckShodanCommand { get; }
+
+    private RelayCommand<object> OnlineCheck(string urlFormat) => new(row =>
+    {
+        if (AddressOf(row) is var (address, _))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                string.Format(urlFormat, Uri.EscapeDataString(address))) { UseShellExecute = true });
+        return Task.CompletedTask;
+    }, row => AddressOf(row) is not null);
 
     public string NewWhitelistEntry { get => _newWhitelistEntry; set => Set(ref _newWhitelistEntry, value); }
     public string? SelectedWhitelistEntry { get => _selectedWhitelistEntry; set => Set(ref _selectedWhitelistEntry, value); }
