@@ -15,6 +15,13 @@ public partial class App : Application
     /// </summary>
     public const string ConfigureStartupArg = "--regler-demarrage";
 
+    /// <summary>
+    /// Argument passé par le désinstalleur (en administrateur, sans fenêtre) : retirer tout ce que NewGenPeerBlock a mis
+    /// dans Windows (règles du pare-feu, DNS, fichier hosts, journal du pare-feu, tâche planifiée) avant d'effacer ses fichiers.
+    /// Les réglages et les listes téléchargées (dossier NewGenPeerBlock de LocalAppData) restent, pour une réinstallation.
+    /// </summary>
+    public const string UninstallArg = "--desinstaller";
+
     private const string InstanceName = @"Local\NewGenPeerBlock";
     private Mutex? _instance;
 
@@ -38,6 +45,11 @@ public partial class App : Application
         if (e.Args.Contains(ConfigureStartupArg))
         {
             Shutdown(ConfigureStartup());
+            return;
+        }
+        if (e.Args.Contains(UninstallArg))
+        {
+            Shutdown(Uninstall());
             return;
         }
 
@@ -116,6 +128,22 @@ public partial class App : Application
     /// Copie lancée en administrateur par la case « Lancer au démarrage de Windows » : crée ou supprime la tâche
     /// selon le réglage enregistré et la protection en place. Code de sortie 0 si tout va bien.
     /// </summary>
+    private static int Uninstall()
+    {
+        try
+        {
+            var result = SessionCleanup.Run(
+                new WindowsFirewallBlocker(), new FirewallLogging(AppPaths.FirewallLogBackupFile), new WindowsDnsRedirect(AppPaths.DnsBackupFile),
+                new HostsFileBlocker(backupPath: AppPaths.HostsBackupFile), new VpnKillSwitchFirewall(), new ProgramFirewall());
+            try { StartupTask.Unregister(); } catch (InvalidOperationException) { }
+            return result.Errors.Count == 0 ? 0 : 1;
+        }
+        catch (Exception)
+        {
+            return 1;
+        }
+    }
+
     private static int ConfigureStartup()
     {
         try

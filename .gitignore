@@ -493,3 +493,6 @@ cache-initial/*
 
 # La règle macOS « *.app » attrape aussi le projet NewGenPeerBlock.App (Windows ignore la casse)
 !src/NewGenPeerBlock.App/
+
+# Sorties de tools/Publier.ps1 et de la CI
+installer/Output/

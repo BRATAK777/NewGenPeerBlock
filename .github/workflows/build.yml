@@ -1,0 +1,65 @@
+# Intégration continue : à chaque envoi sur GitHub, on compile, on lance les tests,
+# puis on fabrique l'installateur Windows (téléchargeable dans l'onglet « Actions » du dépôt).
+#
+# Les listes (dossier lists/) et le cache initial (cache-initial/) ne sont pas dans le dépôt :
+# l'installateur produit ici démarre sans listes livrées, il les télécharge au premier lancement.
+
+name: Compilation, tests et installateur
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Installation de .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restauration des paquets NuGet
+        run: dotnet restore NewGenPeerBlock.sln
+
+      - name: Compilation
+        run: dotnet build NewGenPeerBlock.sln -c Release --no-restore
+
+      - name: Tests unitaires
+        run: dotnet test NewGenPeerBlock.sln -c Release --no-build --logger "trx;LogFileName=tests.trx" --results-directory TestResults
+
+      - name: Résultats des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-tests
+          path: TestResults
+
+      - name: Publication (un seul .exe, .NET inclus)
+        run: >
+          dotnet publish src/NewGenPeerBlock.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o publish
+
+      - name: Installateur (Inno Setup)
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/NewGenPeerBlock.App/NewGenPeerBlock.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$version" "/DPublishDir=$PWD\publish" installer\NewGenPeerBlock.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Envoi de l'installateur
+        uses: actions/upload-artifact@v4
+        with:
+          name: NewGenPeerBlock-installateur
+          path: installer/Output/*.exe

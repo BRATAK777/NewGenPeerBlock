@@ -140,14 +140,14 @@ public sealed class HostsFileBlockerTests : IDisposable
     }
 
     [Fact]
-    public void Waits_while_another_program_has_the_file_open()
+    public async Task Waits_while_another_program_has_the_file_open()
     {
         // Comme Windows Defender qui analyse le fichier : ouvert sans partage, relâché une demi-seconde plus tard.
         var locker = new FileStream(HostsPath, FileMode.Open, FileAccess.Read, FileShare.None);
         var release = Task.Run(async () => { await Task.Delay(500); locker.Dispose(); });
 
         int written = Blocker.Apply(["evil.com"], flushDns: false);
-        release.Wait();
+        await release;
 
         Assert.Equal(1, written);
         Assert.Contains("0.0.0.0 evil.com\r\n", File.ReadAllText(HostsPath));
