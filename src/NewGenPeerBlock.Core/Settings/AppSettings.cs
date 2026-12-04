@@ -106,6 +106,20 @@ public sealed class AppSettings
     /// <summary>La fenêtre reste au-dessus des autres.</summary>
     public bool AlwaysOnTop { get; set; }
 
+    // ---- Coupe-circuit VPN (voir Firewall.VpnKillSwitch) ----
+
+    /// <summary>Nom de la carte réseau du VPN dans Windows (« Mullvad », « ProtonVPN », « wg0 »…).</summary>
+    public string KillSwitchAdapter { get; set; } = "";
+
+    /// <summary>Serveurs VPN laissés joignables pour la reconnexion : adresses IP ou noms, séparés par des virgules.</summary>
+    public string KillSwitchServers { get; set; } = "";
+
+    /// <summary>Les adresses des serveurs, résolues au moment de l'activation (quand le VPN tombe, le DNS peut ne plus répondre).</summary>
+    public List<string> KillSwitchServerAddresses { get; set; } = [];
+
+    /// <summary>Laisser passer le réseau local (box, imprimante, NAS) quand le VPN est coupé.</summary>
+    public bool KillSwitchAllowLan { get; set; } = true;
+
     /// <summary>Une liste est-elle assez vieille pour être retéléchargée toute seule ?</summary>
     public bool IsOutdated(DateTime? lastUpdated, DateTime now) =>
         lastUpdated is null || (UpdateIntervalHours > 0 && now - lastUpdated > TimeSpan.FromHours(UpdateIntervalHours));

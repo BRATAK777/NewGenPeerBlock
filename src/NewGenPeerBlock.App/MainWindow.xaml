@@ -909,6 +909,8 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="12"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="12"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <!-- Ports autorisés -->
@@ -1013,6 +1015,75 @@
                                 <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0"
                                            Text="Comment : une tâche « NewGenPeerBlock » du Planificateur de tâches, présente seulement tant qu'une protection est en place ou que l'option de démarrage est cochée."/>
                             </StackPanel>
+                        </Border>
+
+                        <!-- Coupe-circuit VPN -->
+                        <Border Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="18,14" DataContext="{Binding KillSwitch}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="24"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" FontSize="16" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Coupe-circuit VPN" FontWeight="SemiBold" FontSize="15" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,10"
+                                               Text="Si ton VPN tombe, plus rien ne sort par ta vraie connexion : ton adresse IP ne fuit pas. Le trafic du VPN, lui, passe normalement."/>
+                                    <Border CornerRadius="10" Padding="12,8">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource Panel2Brush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding StateKind}" Value="ok">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding StateText}" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StateKind}" Value="ok">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding StateKind}" Value="cut">
+                                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" Style="{StaticResource AccentButton}"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Visibility="{Binding IsNotAdmin, Converter={StaticResource BoolToVisibility}}"
+                                               Text="Il faut les droits administrateur (il modifie le pare-feu)."/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" IsEnabled="{Binding CanChangeSettings}">
+                                    <TextBlock Text="Carte réseau du VPN" Margin="0,2,0,4"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="8,0,0,0" Command="{Binding RefreshCommand}"
+                                                ToolTip="Relire les cartes réseau (après avoir lancé ton VPN)">
+                                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}"/>
+                                        </Button>
+                                        <ComboBox ItemsSource="{Binding Adapters}" DisplayMemberPath="Label" SelectedValuePath="Name" SelectedValue="{Binding Adapter}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="Serveur VPN (laissé joignable pour la reconnexion)" Margin="0,10,0,4"/>
+                                    <TextBox Text="{Binding Servers}" ToolTip="Adresse IP ou nom du serveur, plusieurs séparés par des virgules. Validé quand tu quittes la case."/>
+                                    <TextBlock Text="{Binding ServersError}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Visibility="{Binding HasServersError, Converter={StaticResource BoolToVisibility}}"/>
+                                    <CheckBox IsChecked="{Binding AllowLan}" Margin="0,10,0,0" Content="Laisser passer le réseau local (box, imprimante, NAS)"/>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="Deux règles du pare-feu (IPv4 et IPv6) bloquent toutes les cartes sauf celle du VPN, vers toutes les adresses sauf le serveur VPN. Une règle de blocage l'emporte toujours : aucun programme ne passe à côté. Retiré à la prochaine ouverture de session, comme le reste."/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </Grid>
                 </ScrollViewer>

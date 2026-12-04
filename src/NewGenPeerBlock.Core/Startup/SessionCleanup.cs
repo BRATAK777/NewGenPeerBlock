@@ -31,7 +31,9 @@ public sealed record CleanupResult(int FirewallRules, bool DnsRestored, int Host
 /// </summary>
 public static class SessionCleanup
 {
-    public static CleanupResult Run(WindowsFirewallBlocker firewall, FirewallLogging logging, WindowsDnsRedirect redirect, HostsFileBlocker hosts)
+    /// <param name="killSwitch">Le coupe-circuit VPN : retiré lui aussi, sinon un PC redémarré sans VPN resterait sans Internet.</param>
+    public static CleanupResult Run(WindowsFirewallBlocker firewall, FirewallLogging logging, WindowsDnsRedirect redirect, HostsFileBlocker hosts,
+                                    VpnKillSwitchFirewall? killSwitch = null)
     {
         var errors = new List<string>();
         int rules = 0, hostsEntries = 0;
@@ -39,6 +41,9 @@ public static class SessionCleanup
 
         try { rules = firewall.RemoveAll(); }
         catch (Exception ex) { errors.Add("Pare-feu : " + ex.Message); }
+
+        try { if (killSwitch is not null) rules += killSwitch.Disengage(); }
+        catch (Exception ex) { errors.Add("Coupe-circuit VPN : " + ex.Message); }
 
         try
         {

@@ -61,8 +61,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Domains.NameResolved += Names.Remember;
         Dashboard = new DashboardViewModel(Packets, Monitoring, IpLists);
         Whitelist = new WhitelistViewModel(_settings, () => IsBusy, OnWhitelistChangedAsync, ShowError);
-        Settings = new SettingsViewModel(_settings, IsAdmin, protectionInPlace: () => ProtectionActive,
+        Settings = new SettingsViewModel(_settings, IsAdmin, protectionInPlace: () => ProtectionActive || KillSwitch!.Engaged,
             save: () => _settings.Save(AppPaths.SettingsFile), setStatus);
+        KillSwitch = new KillSwitchViewModel(_settings, IsAdmin, SaveSettings, setStatus, ShowError);
+        KillSwitch.NoticeRaised += (title, text) => NoticeRaised?.Invoke(title, text);
+        KillSwitch.EngagedChanged += Settings.SyncStartupTask; // la tâche de nettoyage doit le retirer au prochain démarrage
 
         IpLists.Changed += RaiseProtectionChanged;
         Firewall.PropertyChanged += (_, e) =>
@@ -125,6 +128,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DashboardViewModel Dashboard { get; }
     public WhitelistViewModel Whitelist { get; }
     public SettingsViewModel Settings { get; }
+    public KillSwitchViewModel KillSwitch { get; }
 
     /// <summary>La barre de chargement, en bas de la fenêtre, pour tout ce qui prend du temps.</summary>
     public ProgressViewModel Progress { get; } = new();
@@ -257,6 +261,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ShowError(ex);
         }
 
+        // Le coupe-circuit VPN posé plus tôt dans la session (il ne dépend pas des listes).
+        try
+        {
+            await KillSwitch.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+
         // 3. Lance la surveillance.
         await Monitoring.StartAsync();
         Packets.Start();
@@ -303,7 +317,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (args.Contains(ClearDomainsArg))
                 await ClearDomainsCoreAsync();
             else if (args.Contains(DisableAllArg))
+            {
                 await DisableProtectionCoreAsync(uncheckAll: true);
+                await KillSwitch.DisengageAsync(ask: false);
+            }
             else if (args.Contains(DisableProtectionArg))
                 await DisableProtectionCoreAsync(uncheckAll: false);
             else if (args.Contains(ApplyChangesArg))
@@ -696,7 +713,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             "Tout désactiver ?\n\n" +
             $"• {Firewall.RuleCount} règle(s) supprimée(s) du pare-feu Windows\n" +
             $"• filtre DNS arrêté ({Domains.BlockedDomainCount:N0} domaines) et DNS de Windows remis comme avant\n" +
-            "• toutes les listes d'IP et de domaines décochées\n\n" +
+            "• toutes les listes d'IP et de domaines décochées\n" +
+            (KillSwitch.Engaged ? "• coupe-circuit VPN retiré\n" : "") + "\n" +
             "Les listes déjà téléchargées restent sur le disque, prêtes pour plus tard." +
             (restart ? "\n\nIl faut les droits administrateur : NewGenPeerBlock va redémarrer en administrateur et s'en charger tout seul." : ""),
             "Tout désactiver", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
@@ -709,6 +727,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
         await DisableProtectionCoreAsync(uncheckAll: true);
+        await KillSwitch.DisengageAsync(ask: false);
     }
 
     private void UncheckAllLists()

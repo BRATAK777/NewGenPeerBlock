@@ -58,7 +58,7 @@ public partial class App : Application
             // Ouverture de session : la protection de la session d'avant est retirée, toujours.
             var cleanup = await Task.Run(() => SessionCleanup.Run(
                 new WindowsFirewallBlocker(), new FirewallLogging(AppPaths.FirewallLogBackupFile), new WindowsDnsRedirect(AppPaths.DnsBackupFile),
-                new HostsFileBlocker(backupPath: AppPaths.HostsBackupFile)));
+                new HostsFileBlocker(backupPath: AppPaths.HostsBackupFile), new VpnKillSwitchFirewall()));
             var settings = AppSettings.Load(AppPaths.SettingsFile);
             if (!settings.StartWithWindows)
             {
@@ -123,7 +123,8 @@ public partial class App : Application
             var settings = AppSettings.Load(AppPaths.SettingsFile);
             bool protection = new WindowsFirewallBlocker().CountRules() > 0
                               || new WindowsDnsRedirect(AppPaths.DnsBackupFile).IsActive
-                              || new FirewallLogging(AppPaths.FirewallLogBackupFile).IsEnabledByUs;
+                              || new FirewallLogging(AppPaths.FirewallLogBackupFile).IsEnabledByUs
+                              || new VpnKillSwitchFirewall().IsEngaged();
             StartupTask.Sync(settings.StartWithWindows, protection, Environment.ProcessPath!, CurrentUser());
             return 0;
         }
