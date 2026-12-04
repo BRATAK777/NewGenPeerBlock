@@ -120,7 +120,7 @@ public sealed class ProgramsViewModel : ObservableObject
 
     public int BlockedNowCount => Rows.Count(r => r.BlockedNow);
 
-    public string Summary => Rows.Count == 0 ? "Aucun programme."
+    public string Summary => Rows.Count == 0 ? "Aucun programme bloqué"
         : $"{Rows.Count} programme(s) · {BlockedNowCount} bloqué(s) en ce moment" + (_protectionActive() ? "" : " (protection désactivée)");
 
     /// <summary>

@@ -83,6 +83,14 @@ public sealed class DashboardViewModel : ObservableObject
     public string MapText { get => _mapText; private set => Set(ref _mapText, value); }
     private string _mapText = "";
 
+    /// <summary>
+    /// Vide quand tous les paquets ont un pays. Sinon, l'explication de l'écart avec les autres classements :
+    /// les paquets comptés avant l'arrivée de la carte, ou avant le chargement des registres au démarrage, n'en ont pas.
+    /// </summary>
+    public string MapCoverageText { get => _mapCoverageText; private set { if (Set(ref _mapCoverageText, value)) OnPropertyChanged(nameof(HasMapCoverageText)); } }
+    private string _mapCoverageText = "";
+    public bool HasMapCoverageText => _mapCoverageText.Length > 0;
+
     /// <summary>« depuis le 4 décembre » : les compteurs sont gardés d'un lancement à l'autre.</summary>
     public string SinceText => Stats.Since is DateTime since ? $"depuis le {Core.Reports.HtmlReport.Date(since)}" : "";
 
@@ -171,6 +179,8 @@ public sealed class DashboardViewModel : ObservableObject
         MapText = counts.Count == 0
             ? "Aucun pays pour l'instant : la carte se remplit avec les paquets bloqués."
             : $"{counts.Count} pays · le plus visé : {WorldMap.NameOf(top[0].Name)} ({100.0 * top[0].Count / Math.Max(1, total):0} %)";
+        MapCoverageText = total >= Stats.Total ? ""
+            : $"{total:N0} paquet(s) sur {Stats.Total:N0} ont un pays : ceux bloqués avant l'arrivée de la carte, ou dans les premières secondes après le démarrage (registres pas encore chargés), n'en ont pas.";
     }
 
     /// <summary>Barres proportionnelles au premier du classement (qui prend toute la largeur).</summary>
