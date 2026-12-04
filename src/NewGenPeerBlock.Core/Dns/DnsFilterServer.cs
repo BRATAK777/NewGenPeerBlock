@@ -33,6 +33,9 @@ public sealed class DnsFilterServer : IDisposable
     private volatile IReadOnlyList<IPEndPoint> _upstreams = [];
     private long _queries;
     private long _blocked;
+    private long _encrypted;
+    private long _encryptedFailures;
+    private readonly Lazy<HttpClient> _doh = new(EncryptedDns.CreateClient);
 
     /// <param name="listen">Adresses d'écoute (par défaut 127.0.0.1:53 et [::1]:53 ; un autre port dans les tests).</param>
     public DnsFilterServer(IReadOnlyList<IPEndPoint>? listen = null)
@@ -53,6 +56,22 @@ public sealed class DnsFilterServer : IDisposable
 
     public long Queries => Interlocked.Read(ref _queries);
     public long Blocked => Interlocked.Read(ref _blocked);
+
+    /// <summary>
+    /// Répondre « n'existe pas » au domaine témoin de Firefox (<see cref="EncryptedDns.FirefoxCanary"/>) : Firefox
+    /// garde alors le DNS du système, donc le filtre, au lieu de son DNS chiffré automatique.
+    /// </summary>
+    public bool BlockFirefoxDoh { get; set; } = true;
+
+    /// <summary>
+    /// Poser les questions en DNS chiffré (DoH) à ce service plutôt qu'en clair au DNS de la box. Null : en clair.
+    /// S'il ne répond pas, les serveurs habituels (<see cref="Upstreams"/>) prennent le relais, pour ne jamais couper Internet.
+    /// </summary>
+    public DnsProvider? EncryptedUpstream { get; set; }
+
+    /// <summary>Questions envoyées en DoH, et celles qui ont dû repasser en clair (service injoignable).</summary>
+    public long EncryptedQueries => Interlocked.Read(ref _encrypted);
+    public long EncryptedFailures => Interlocked.Read(ref _encryptedFailures);
 
     /// <summary>Un nom vient d'être bloqué (appelé depuis un thread du serveur, pas celui de l'interface).</summary>
     public event Action<string>? DomainBlocked;
@@ -227,6 +246,24 @@ public sealed class DnsFilterServer : IDisposable
             DomainBlocked?.Invoke(name);
             return DnsMessage.BuildBlockedResponse(query, questionEnd);
         }
+        if (understood && BlockFirefoxDoh && EncryptedDns.IsCanary(name))
+            return DnsMessage.BuildBlockedResponse(query, questionEnd);
+
+        if (EncryptedUpstream is { } provider)
+        {
+            try
+            {
+                byte[] response = await EncryptedDns.QueryAsync(_doh.Value, provider, query, ct).ConfigureAwait(false);
+                Interlocked.Increment(ref _encrypted);
+                RaiseAnswered(response);
+                return response;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested
+                                       && ex is HttpRequestException or OperationCanceledException or IOException)
+            {
+                Interlocked.Increment(ref _encryptedFailures); // le DNS habituel prend le relais
+            }
+        }
 
         foreach (var upstream in _upstreams)
         {
@@ -235,8 +272,7 @@ public sealed class DnsFilterServer : IDisposable
                 byte[] response = viaTcp
                     ? await ForwardTcpAsync(query, upstream, ct).ConfigureAwait(false)
                     : await ForwardUdpAsync(query, upstream, ct).ConfigureAwait(false);
-                if (Answered is { } answered && DnsMessage.TryReadAnswers(response, out string answeredName, out var addresses) && addresses.Count > 0)
-                    answered(answeredName, addresses);
+                RaiseAnswered(response);
                 return response;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested
@@ -246,6 +282,12 @@ public sealed class DnsFilterServer : IDisposable
             }
         }
         return understood ? DnsMessage.BuildFailureResponse(query, questionEnd) : null;
+    }
+
+    private void RaiseAnswered(byte[] response)
+    {
+        if (Answered is { } answered && DnsMessage.TryReadAnswers(response, out string name, out var addresses) && addresses.Count > 0)
+            answered(name, addresses);
     }
 
     private static async Task<byte[]> ForwardUdpAsync(byte[] query, IPEndPoint upstream, CancellationToken ct)

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using NewGenPeerBlock.Core.Dns;
 using NewGenPeerBlock.Core.Lists;
 using NewGenPeerBlock.Core.Monitoring;
 using NewGenPeerBlock.Core.Net;
@@ -52,6 +53,14 @@ public sealed class MonitoringViewModel : ObservableObject
 
     /// <summary>Onglet Alertes vide : un message explique pourquoi (et que c'est bon signe si la protection est activée).</summary>
     public bool HasNoAlerts => Detections.Count == 0;
+
+    /// <summary>
+    /// Les programmes vus en train de parler à un service de DNS chiffré (DoH, DoT) : leurs recherches de noms ne
+    /// passent pas par le filtre DNS, qui ne peut donc rien bloquer pour eux. Le plus récent en haut.
+    /// </summary>
+    public ObservableCollection<EncryptedDnsUser> EncryptedDnsUsers { get; } = [];
+    public bool HasEncryptedDnsUsers => EncryptedDnsUsers.Count > 0;
+    public bool HasNoEncryptedDnsUsers => EncryptedDnsUsers.Count == 0;
 
     public RelayCommand OpenHistoryCommand { get; }
     public RelayCommand ClearLogCommand { get; }
@@ -115,6 +124,8 @@ public sealed class MonitoringViewModel : ObservableObject
                 string key = ConnectionViewModel.KeyOf(info);
                 seen.Add(key);
 
+                if (EncryptedDns.Identify(info.RemoteAddress, info.RemotePort) is { } service) NoteEncryptedDns(info.ProcessName, service);
+
                 string domain = _names.Find(info.RemoteAddress)?.Text ?? "";
                 if (lists.Length > 0)
                 {
@@ -170,4 +181,20 @@ public sealed class MonitoringViewModel : ObservableObject
         }
         Process.Start(new ProcessStartInfo(AppPaths.DetectionLogFile) { UseShellExecute = true });
     }
+
+    private void NoteEncryptedDns(string process, string service)
+    {
+        var existing = EncryptedDnsUsers.FirstOrDefault(u => u.Process == process && u.Service == service);
+        if (existing is not null) EncryptedDnsUsers.Remove(existing);
+        EncryptedDnsUsers.Insert(0, new EncryptedDnsUser(process.Length == 0 ? "(programme inconnu)" : process, service, DateTime.Now));
+        while (EncryptedDnsUsers.Count > 20) EncryptedDnsUsers.RemoveAt(EncryptedDnsUsers.Count - 1);
+        OnPropertyChanged(nameof(HasEncryptedDnsUsers));
+        OnPropertyChanged(nameof(HasNoEncryptedDnsUsers));
+    }
+}
+
+/// <summary>Un programme qui utilise le DNS chiffré (vu à <paramref name="LastSeen"/>).</summary>
+public sealed record EncryptedDnsUser(string Process, string Service, DateTime LastSeen)
+{
+    public string TimeText => LastSeen.ToString("HH:mm:ss");
 }

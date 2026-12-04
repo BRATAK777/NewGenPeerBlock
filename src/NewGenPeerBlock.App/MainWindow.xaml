@@ -749,6 +749,12 @@
                         </StackPanel>
                         </Grid>
                     </Border>
+                    <!-- Un navigateur contourne le filtre avec son propre DNS chiffré -->
+                    <Border DockPanel.Dock="Top" CornerRadius="10" Padding="12,8" Margin="0,4,0,4" Background="{DynamicResource Panel2Brush}"
+                            Visibility="{Binding DataContext.Monitoring.HasEncryptedDnsUsers, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                                   Text="⚠ Un programme utilise son propre DNS chiffré : ses recherches de noms ne passent pas par ce filtre. Détails et solution dans Paramètres → DNS chiffré."/>
+                    </Border>
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,4,0,10" TextWrapping="Wrap">
                         <Run Text="Coche les listes de domaines à bloquer : le filtre DNS intégré (un petit serveur DNS sur 127.0.0.1, comme Pi-hole) répond « introuvable » pour ces noms et transmet tout le reste à ton serveur DNS habituel. Un site malveillant change souvent d'adresse IP, rarement de nom. Pas de limite de taille, et une case cochée ou décochée agit tout de suite. Il démarre avec « Activer la protection » ; application fermée, ton DNS habituel prend le relais (internet marche toujours, sans filtrage)."/>
                     </TextBlock>
@@ -904,6 +910,8 @@
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="12"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="12"/>
                             <RowDefinition Height="Auto"/>
@@ -1082,6 +1090,55 @@
                                     <CheckBox IsChecked="{Binding AllowLan}" Margin="0,10,0,0" Content="Laisser passer le réseau local (box, imprimante, NAS)"/>
                                     <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
                                                Text="Deux règles du pare-feu (IPv4 et IPv6) bloquent toutes les cartes sauf celle du VPN, vers toutes les adresses sauf le serveur VPN. Une règle de blocage l'emporte toujours : aucun programme ne passe à côté. Retiré à la prochaine ouverture de session, comme le reste."/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- DNS chiffré -->
+                        <Border Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="18,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="24"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D7;" FontSize="16" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="DNS chiffré" FontWeight="SemiBold" FontSize="15" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,10"
+                                               Text="Le filtre DNS peut poser ses questions en DNS sur HTTPS (DoH) : ton fournisseur d'accès ne voit plus les noms des sites que tu ouvres. Si le service ne répond pas, ton DNS habituel prend le relais : Internet n'est jamais coupé."/>
+                                    <TextBlock Text="Envoyer les questions du filtre" Margin="0,0,0,4"/>
+                                    <ComboBox ItemsSource="{Binding Domains.EncryptedChoices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding Domains.EncryptedProvider}"/>
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" Padding="12,8" Margin="0,10,0,0">
+                                        <TextBlock Text="{Binding Domains.EncryptedStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentTextBrush}"/>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="Quad9 n'est pas proposé : il refuse les requêtes venant de France (« French legal constraints »)."/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Les navigateurs qui contournent le filtre" FontWeight="SemiBold" Margin="0,2,0,4"/>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8"
+                                               Text="Un navigateur en « DNS sécurisé » envoie ses questions directement à Cloudflare ou Google : elles ne passent plus par le filtre, qui ne peut rien bloquer pour lui."/>
+                                    <CheckBox IsChecked="{Binding Domains.BlockFirefoxDoh}">
+                                        <TextBlock TextWrapping="Wrap" Text="Demander à Firefox de garder le filtre (le domaine témoin use-application-dns.net répond « n'existe pas » : c'est le signal officiel de Mozilla)"/>
+                                    </CheckBox>
+                                    <TextBlock Text="Vus en train d'utiliser le DNS chiffré" Margin="0,12,0,4"/>
+                                    <TextBlock Style="{StaticResource Muted}" Text="Aucun pour l'instant."
+                                               Visibility="{Binding Monitoring.HasNoEncryptedDnsUsers, Converter={StaticResource BoolToVisibility}}"/>
+                                    <ItemsControl ItemsSource="{Binding Monitoring.EncryptedDnsUsers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock TextWrapping="Wrap" Margin="0,1">
+                                                    <Run Text="{Binding TimeText, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}"/><Run Text="  "/><Run Text="{Binding Process, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" → "/><Run Text="{Binding Service, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="Pour Chrome et Edge : Paramètres → Confidentialité → « Utiliser un DNS sécurisé » → choisir « Avec ton fournisseur de services actuel »."/>
                                 </StackPanel>
                             </Grid>
                         </Border>

@@ -93,8 +93,51 @@ public sealed class DomainsViewModel : ObservableObject
             if (_filter.Queries == _shownQueries) return;
             _shownQueries = _filter.Queries;
             OnPropertyChanged(nameof(CountText));
+            OnPropertyChanged(nameof(EncryptedStatus));
         };
     }
+
+    // ---- DNS chiffré ----
+
+    /// <summary>Les choix de la liste « Envoyer les questions en DNS chiffré ».</summary>
+    public IReadOnlyList<TextChoice> EncryptedChoices { get; } =
+        [new("", "Non : en clair, au DNS habituel (celui de ta box)"),
+         .. EncryptedDns.Providers.Where(p => p.CanUpstream).Select(p => new TextChoice(p.Id, p.Name))];
+
+    public string EncryptedProvider
+    {
+        get => _settings.EncryptedDnsProvider;
+        set
+        {
+            value ??= "";
+            if (_settings.EncryptedDnsProvider == value) return;
+            _settings.EncryptedDnsProvider = value;
+            _saveSettings();
+            _filter.EncryptedUpstream = EncryptedDns.Find(value); // effet immédiat si le filtre tourne
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EncryptedStatus));
+        }
+    }
+
+    public bool BlockFirefoxDoh
+    {
+        get => _settings.BlockFirefoxDoh;
+        set
+        {
+            if (_settings.BlockFirefoxDoh == value) return;
+            _settings.BlockFirefoxDoh = value;
+            _saveSettings();
+            _filter.BlockFirefoxDoh = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>« 1 234 questions envoyées chiffrées · 2 repassées en clair (service injoignable) ».</summary>
+    public string EncryptedStatus =>
+        !BlockingActive ? "Le filtre DNS démarre avec la protection : rien n'est envoyé pour l'instant."
+        : _filter.EncryptedUpstream is null ? "Les questions partent en clair vers ton DNS habituel : ton fournisseur d'accès peut voir les noms des sites."
+        : $"{_filter.EncryptedQueries:N0} question(s) envoyée(s) chiffrée(s) à {_filter.EncryptedUpstream.Name}" +
+          (_filter.EncryptedFailures > 0 ? $" · {_filter.EncryptedFailures:N0} repassée(s) en clair (service injoignable)" : "");
 
     public ObservableCollection<SourceViewModel> Sources { get; } = [];
     public ObservableCollection<string> Exceptions { get; } = [];
@@ -118,6 +161,7 @@ public sealed class DomainsViewModel : ObservableObject
             if (!Set(ref _blockingActive, value)) return;
             if (value) _statsTimer.Start(); else _statsTimer.Stop();
             RaiseCountChanged();
+            OnPropertyChanged(nameof(EncryptedStatus));
         }
     }
 
@@ -193,6 +237,8 @@ public sealed class DomainsViewModel : ObservableObject
     {
         _filter.Upstreams = _redirect.Upstreams();
         _filter.Matcher = new DomainMatcher(BuildBlocklist(), _settings.DomainWhitelist);
+        _filter.EncryptedUpstream = EncryptedDns.Find(_settings.EncryptedDnsProvider);
+        _filter.BlockFirefoxDoh = _settings.BlockFirefoxDoh;
         _filter.Start();
     }
 

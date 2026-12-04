@@ -10,6 +10,9 @@ namespace NewGenPeerBlock.App.ViewModels;
 /// <summary>Un choix d'une liste déroulante des paramètres (« 30 jours » → 30).</summary>
 public sealed record Choice(int Value, string Label);
 
+/// <summary>Un choix d'une liste déroulante dont la valeur est un texte (identifiant enregistré dans les réglages).</summary>
+public sealed record TextChoice(string Value, string Label);
+
 /// <summary>
 /// Onglet « Paramètres » : lancer l'appli au démarrage de Windows, ports autorisés, notifications,
 /// historique, fréquence de mise à jour des listes, fenêtre cachée au démarrage et toujours au premier plan.
