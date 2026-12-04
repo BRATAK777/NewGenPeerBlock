@@ -6,6 +6,7 @@ using NewGenPeerBlock.Core.Dns;
 using NewGenPeerBlock.Core.Firewall;
 using NewGenPeerBlock.Core.Lists;
 using NewGenPeerBlock.Core.Monitoring;
+using NewGenPeerBlock.Core.Net;
 using NewGenPeerBlock.Core.Settings;
 
 namespace NewGenPeerBlock.App.ViewModels;
@@ -53,8 +54,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             protectionActive: () => ProtectionActive, downloadLists: lists => UpdateListsAsync([], lists));
         Profiles = new ProfilesViewModel(AllLists, IpLists.Sources, onPreviewChanged: RaiseProtectionChanged,
             () => IsBusy || Domains.IsBusy, ApplyPresetAsync, ShowError);
-        Monitoring = new MonitoringViewModel(() => IpLists.Database, () => IpLists.Whitelist, () => Firewall.BlockingActive, setStatus);
-        Packets = new BlockedPacketsViewModel(() => IpLists.Database, () => Firewall.LoggingEnabled, IsAdmin);
+        Monitoring = new MonitoringViewModel(() => IpLists.Database, () => IpLists.Whitelist, () => Firewall.BlockingActive, setStatus, Names);
+        Packets = new BlockedPacketsViewModel(() => IpLists.Database, () => Firewall.LoggingEnabled, IsAdmin, Names);
+        Domains.NameResolved += Names.Remember;
         Dashboard = new DashboardViewModel(Packets, Monitoring, IpLists);
         Whitelist = new WhitelistViewModel(_settings, () => IsBusy, OnWhitelistChangedAsync, ShowError);
         Settings = new SettingsViewModel(_settings, IsAdmin, protectionInPlace: () => ProtectionActive,
@@ -103,6 +105,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ClearDomainsCommand = new RelayCommand(ClearDomainsCoreAsync,
             () => !IsBusy && !Domains.IsBusy && (Domains.BlockingActive || Domains.Sources.Any(s => s.Enabled)), ShowError);
     }
+
+    /// <summary>Le nom de domaine derrière chaque adresse IP (filtre DNS, cache de Windows, DNS inverse).</summary>
+    public DomainNames Names { get; } = new();
 
     // ---- Les parties de la fenêtre ----
     public IpListsViewModel IpLists { get; }

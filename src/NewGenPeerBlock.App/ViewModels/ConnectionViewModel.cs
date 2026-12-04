@@ -7,6 +7,7 @@ namespace NewGenPeerBlock.App.ViewModels;
 public sealed class ConnectionViewModel : ObservableObject
 {
     private string _state;
+    private string _domain = "";
 
     public ConnectionViewModel(TcpConnectionInfo info, string lists)
     {
@@ -33,4 +34,7 @@ public sealed class ConnectionViewModel : ObservableObject
     public string Lists { get; }
     public bool IsSuspicious => Lists.Length > 0;
     public string State { get => _state; set => Set(ref _state, value); }
+
+    /// <summary>Le nom de domaine de l'adresse distante, s'il est connu (rempli au fil des relevés).</summary>
+    public string Domain { get => _domain; set => Set(ref _domain, value); }
 }

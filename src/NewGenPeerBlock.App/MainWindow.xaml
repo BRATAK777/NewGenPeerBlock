@@ -497,6 +497,7 @@
                             <DataGridTextColumn Header="Processus" Binding="{Binding ProcessName}" Width="*"/>
                             <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*"/>
                             <DataGridTextColumn Header="Destination" Binding="{Binding Destination}" Width="*"/>
+                            <DataGridTextColumn Header="Domaine" Binding="{Binding Domain}" Width="1.2*"/>
                             <DataGridTextColumn Header="Protocole" Binding="{Binding Protocol}" Width="80"/>
                             <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="90"/>
                         </DataGrid.Columns>
@@ -519,6 +520,7 @@
                             <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="70"/>
                             <DataGridTextColumn Header="Locale" Binding="{Binding Local}" Width="*"/>
                             <DataGridTextColumn Header="Distante" Binding="{Binding Remote}" Width="*"/>
+                            <DataGridTextColumn Header="Domaine" Binding="{Binding Domain}" Width="1.2*"/>
                             <DataGridTextColumn Header="État" Binding="{Binding State}" Width="100"/>
                             <DataGridTextColumn Header="Liste(s)" Binding="{Binding Lists}" Width="2*"/>
                         </DataGrid.Columns>
@@ -555,6 +557,7 @@
                             <DataGridTextColumn Header="Sens" Binding="{Binding Direction}" Width="80"/>
                             <DataGridTextColumn Header="Protocole" Binding="{Binding Protocol}" Width="85"/>
                             <DataGridTextColumn Header="Adresse distante" Binding="{Binding Remote}" Width="1.2*"/>
+                            <DataGridTextColumn Header="Domaine" Binding="{Binding Domain}" Width="1.4*"/>
                             <DataGridTextColumn Header="Port local" Binding="{Binding LocalPort}" Width="85"/>
                             <DataGridTextColumn Header="Processus" Binding="{Binding Process}" Width="*"/>
                             <DataGridTextColumn Header="Liste(s) · plage" Binding="{Binding Lists}" Width="2*"/>

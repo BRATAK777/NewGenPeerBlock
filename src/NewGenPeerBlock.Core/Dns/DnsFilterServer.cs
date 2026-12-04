@@ -57,6 +57,9 @@ public sealed class DnsFilterServer : IDisposable
     /// <summary>Un nom vient d'être bloqué (appelé depuis un thread du serveur, pas celui de l'interface).</summary>
     public event Action<string>? DomainBlocked;
 
+    /// <summary>Une réponse transmise contenait des adresses : (nom demandé, adresses). Sert à nommer les IP bloquées.</summary>
+    public event Action<string, IReadOnlyList<IPAddress>>? Answered;
+
     /// <summary>
     /// Démarre l'écoute. Échoue si le port 53 de 127.0.0.1 est déjà pris par un autre programme
     /// (après quelques essais : au redémarrage en administrateur, l'ancienne copie de l'appli met un instant à le libérer).
@@ -229,9 +232,12 @@ public sealed class DnsFilterServer : IDisposable
         {
             try
             {
-                return viaTcp
+                byte[] response = viaTcp
                     ? await ForwardTcpAsync(query, upstream, ct).ConfigureAwait(false)
                     : await ForwardUdpAsync(query, upstream, ct).ConfigureAwait(false);
+                if (Answered is { } answered && DnsMessage.TryReadAnswers(response, out string answeredName, out var addresses) && addresses.Count > 0)
+                    answered(answeredName, addresses);
+                return response;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested
                                        && ex is SocketException or OperationCanceledException or IOException)

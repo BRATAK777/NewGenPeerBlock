@@ -213,7 +213,8 @@ public sealed class TrayIcon : IDisposable
     public void NotifyDetection(Detection detection)
     {
         string title = detection.Action == "Bloquée" ? "Connexion bloquée" : "Connexion suspecte détectée";
-        Notify(title, $"{detection.ProcessName} → {detection.Destination}\nListe(s) : {detection.Lists}", count: 1);
+        string domain = detection.Domain.Length > 0 ? " · " + detection.Domain : "";
+        Notify(title, $"{detection.ProcessName} → {detection.Destination}{domain}\nListe(s) : {detection.Lists}", count: 1);
     }
 
     /// <summary>Notification Windows pour des paquets bloqués par le pare-feu (le premier est détaillé).</summary>
@@ -223,7 +224,7 @@ public sealed class TrayIcon : IDisposable
         var p = packets[0];
         string who = p.Process.Length > 0 ? p.Process : (p.Direction == "Entrant" ? "Entrant" : "Un programme");
         Notify(packets.Count == 1 ? "Paquet bloqué" : $"{packets.Count} paquets bloqués",
-            $"{who} → {p.Remote} ({p.Protocol})\n{p.Lists}", packets.Count);
+            $"{who} → {p.Remote}{(p.Domain.Length > 0 ? " · " + p.Domain : "")} ({p.Protocol})\n{p.Lists}", packets.Count);
     }
 
     /// <summary>Au plus une notification toutes les 15 s ; les suivantes sont comptées dans la prochaine.</summary>

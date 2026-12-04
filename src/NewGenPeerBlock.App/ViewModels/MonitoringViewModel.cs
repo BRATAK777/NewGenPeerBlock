@@ -23,6 +23,7 @@ public sealed class MonitoringViewModel : ObservableObject
     private readonly Func<IpSet> _whitelist;
     private readonly Func<bool> _blockingActive;
     private readonly Action<string> _setStatus;
+    private readonly DomainNames _names;
 
     private bool _scanning;
     private bool _onlySuspicious;
@@ -32,8 +33,10 @@ public sealed class MonitoringViewModel : ObservableObject
     /// <param name="database">Les listes d'IP chargées.</param>
     /// <param name="whitelist">Adresses jamais bloquées (pas signalées non plus).</param>
     /// <param name="blockingActive">Le pare-feu bloque : la détection est notée « bloquée » dans le journal.</param>
-    public MonitoringViewModel(Func<ThreatDatabase> database, Func<IpSet> whitelist, Func<bool> blockingActive, Action<string> setStatus)
+    public MonitoringViewModel(Func<ThreatDatabase> database, Func<IpSet> whitelist, Func<bool> blockingActive, Action<string> setStatus,
+                               DomainNames names)
     {
+        _names = names;
         _database = database;
         _whitelist = whitelist;
         _blockingActive = blockingActive;
@@ -95,9 +98,13 @@ public sealed class MonitoringViewModel : ObservableObject
         {
             var database = _database();
             var whitelist = _whitelist();
-            var scan = await Task.Run(() => _monitor.GetActiveConnections()
-                .Select(c => (Info: c, Lists: whitelist.Contains(c.RemoteAddress) ? "" : database.Describe(c.RemoteAddress)))
-                .ToList());
+            var scan = await Task.Run(() =>
+            {
+                _names.ReadWindowsCache(); // les noms des sites ouverts depuis le dernier relevé
+                return _monitor.GetActiveConnections()
+                    .Select(c => (Info: c, Lists: whitelist.Contains(c.RemoteAddress) ? "" : database.Describe(c.RemoteAddress)))
+                    .ToList();
+            });
 
             var seen = new HashSet<string>();
             var existing = Connections.ToDictionary(c => c.Key);
@@ -108,12 +115,15 @@ public sealed class MonitoringViewModel : ObservableObject
                 string key = ConnectionViewModel.KeyOf(info);
                 seen.Add(key);
 
+                string domain = _names.Find(info.RemoteAddress)?.Text ?? "";
                 if (lists.Length > 0)
                 {
                     suspicious++;
+                    if (domain.Length == 0) _names.Resolve(info.RemoteAddress); // DNS inverse pour les connexions suspectes seulement
                     var detection = _log.Record(info, lists.Split(", "), _blockingActive());
                     if (detection is not null)
                     {
+                        detection = detection with { Domain = domain };
                         Detections.Insert(0, detection);
                         DetectionRaised?.Invoke(detection);
                         _setStatus($"⚠ {info.ProcessName} → {info.RemoteAddress} est listée dans : {lists}");
@@ -125,10 +135,11 @@ public sealed class MonitoringViewModel : ObservableObject
                 if (existing.TryGetValue(key, out var vm))
                 {
                     vm.State = info.State;
+                    if (domain.Length > 0) vm.Domain = domain;
                 }
                 else
                 {
-                    var row = new ConnectionViewModel(info, lists);
+                    var row = new ConnectionViewModel(info, lists) { Domain = domain };
                     if (row.IsSuspicious) Connections.Insert(0, row);
                     else Connections.Add(row);
                 }

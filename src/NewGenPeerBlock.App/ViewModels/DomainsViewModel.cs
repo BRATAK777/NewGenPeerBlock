@@ -47,6 +47,9 @@ public sealed class DomainsViewModel : ObservableObject
     private string _newException = "";
     private string? _selectedException;
 
+    /// <summary>Le filtre a transmis une réponse avec des adresses : (nom, adresses). Peut arriver depuis n'importe quel thread.</summary>
+    public event Action<string, IReadOnlyList<System.Net.IPAddress>>? NameResolved;
+
     public DomainsViewModel(AppSettings settings, BlocklistCollector collector, bool isAdmin,
                             Action<string> setStatus, Action saveSettings, ProgressViewModel progress,
                             Func<bool> protectionActive, Func<IReadOnlyList<SourceViewModel>, Task> downloadLists)
@@ -79,6 +82,7 @@ public sealed class DomainsViewModel : ObservableObject
 
         // Chaque domaine bloqué s'affiche en direct (le filtre l'annonce depuis son propre thread).
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        _filter.Answered += (name, addresses) => NameResolved?.Invoke(name, addresses);
         _filter.DomainBlocked += name => dispatcher?.BeginInvoke(() =>
         {
             RecentBlocked.Insert(0, new BlockedDomain(DateTime.Now, name));

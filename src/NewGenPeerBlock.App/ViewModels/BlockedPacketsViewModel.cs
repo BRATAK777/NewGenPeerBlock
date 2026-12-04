@@ -1,16 +1,36 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Threading;
 using NewGenPeerBlock.Core.Firewall;
 using NewGenPeerBlock.Core.Lists;
+using NewGenPeerBlock.Core.Net;
 
 namespace NewGenPeerBlock.App.ViewModels;
 
 /// <summary>Une ligne de l'onglet « Paquets bloqués ».</summary>
 public sealed record BlockedPacketRow(DateTime Time, string Direction, string Protocol, string Remote, string RemoteIp,
-                                      string LocalPort, string Process, string Lists)
+                                      string LocalPort, string Process, string Lists) : INotifyPropertyChanged
 {
+    private string _domain = "";
+
+    public NetAddress Address { get; init; }
+
+    /// <summary>Le nom de domaine de l'adresse (« www.fbi.gov »), rempli dès qu'il est connu, parfois après coup.</summary>
+    public string Domain
+    {
+        get => _domain;
+        set
+        {
+            if (_domain == value) return;
+            _domain = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Domain)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     /// <summary>Bloqué par une de nos listes (sinon : refusé par Windows pour une autre raison).</summary>
     public bool IsOurs => Lists.Length > 0;
     public string TimeText => Time.ToString("HH:mm:ss");
@@ -31,6 +51,8 @@ public sealed class BlockedPacketsViewModel : ObservableObject
     private readonly Func<ThreatDatabase> _database;
     private readonly Func<bool> _loggingEnabled;
     private readonly bool _isAdmin;
+    private readonly DomainNames _names;
+    private bool _fillPending;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Dictionary<int, string> _processNames = [];
     private readonly List<BlockedPacketRow> _others = []; // refusés par Windows, montrés seulement sur demande
@@ -42,8 +64,17 @@ public sealed class BlockedPacketsViewModel : ObservableObject
     private int _otherCount;
     private string? _error;
 
-    public BlockedPacketsViewModel(Func<ThreatDatabase> database, Func<bool> loggingEnabled, bool isAdmin)
+    public BlockedPacketsViewModel(Func<ThreatDatabase> database, Func<bool> loggingEnabled, bool isAdmin, DomainNames names)
     {
+        _names = names;
+        // Un nom arrive après coup (cache de Windows, DNS inverse) : les lignes encore sans nom sont complétées.
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        names.Updated += () =>
+        {
+            if (_fillPending || dispatcher is null) return;
+            _fillPending = true;
+            dispatcher.BeginInvoke(FillDomains, DispatcherPriority.Background);
+        };
         _database = database;
         _loggingEnabled = loggingEnabled;
         _isAdmin = isAdmin;
@@ -123,7 +154,9 @@ public sealed class BlockedPacketsViewModel : ObservableObject
             var rows = await Task.Run(() =>
             {
                 _reader ??= new FirewallLogReader(FindLogFile());
-                return _reader.ReadNew().Select(p => new BlockedPacketRow(
+                var packets = _reader.ReadNew().ToList();
+                if (packets.Count > 0) _names.ReadWindowsCache();
+                return packets.Select(p => new BlockedPacketRow(
                         p.Time,
                         p.Outgoing ? Outgoing : "Entrant",
                         p.Protocol,
@@ -131,7 +164,11 @@ public sealed class BlockedPacketsViewModel : ObservableObject
                         p.Remote.ToString(),
                         p.LocalPort?.ToString() ?? "",
                         p.ProcessId is int pid ? ProcessName(pid) : "",
-                        database.Describe(p.Remote)))
+                        database.Describe(p.Remote))
+                    {
+                        Address = p.Remote,
+                        Domain = _names.Find(p.Remote)?.Text ?? "",
+                    })
                     .ToList();
             });
             _error = null;
@@ -142,6 +179,7 @@ public sealed class BlockedPacketsViewModel : ObservableObject
                 if (list.Count > MaxRows) list.RemoveAt(0);
                 if (row.IsOurs)
                 {
+                    if (row.Domain.Length == 0) _names.Resolve(row.Address);
                     OurCount++;
                     Stats.Add(row.Time, row.Lists, row.Process, row.Protocol, row.Direction == Outgoing, row.RemoteIp);
                 }
@@ -168,6 +206,14 @@ public sealed class BlockedPacketsViewModel : ObservableObject
             _reading = false;
             OnPropertyChanged(nameof(Status));
         }
+    }
+
+    /// <summary>Complète le nom de domaine des lignes qui n'en avaient pas encore.</summary>
+    private void FillDomains()
+    {
+        _fillPending = false;
+        foreach (var row in _ours.Concat(_others).Where(r => r.Domain.Length == 0))
+            if (_names.Find(row.Address) is { } name) row.Domain = name.Text;
     }
 
     /// <summary>Le fichier réglé dans le pare-feu (le même pour les trois profils d'habitude), sinon celui de Windows par défaut.</summary>

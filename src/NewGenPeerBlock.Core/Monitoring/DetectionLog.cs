@@ -17,6 +17,9 @@ public sealed record Detection(
 {
     /// <summary>L'adresse distante seule, sans le port (pour la liste blanche au clic droit).</summary>
     public string RemoteIp { get; init; } = "";
+
+    /// <summary>Le nom de domaine de la destination s'il est connu (« www.fbi.gov », « ≈ …cloudfront.net » par DNS inverse).</summary>
+    public string Domain { get; init; } = "";
 }
 
 /// <summary>
