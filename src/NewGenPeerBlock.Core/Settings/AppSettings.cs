@@ -114,6 +114,10 @@ public sealed class AppSettings
     /// <summary>Répondre « n'existe pas » au domaine témoin de Firefox, pour qu'il garde le filtre au lieu de son propre DoH.</summary>
     public bool BlockFirefoxDoh { get; set; } = true;
 
+    // ---- Programmes privés d'Internet (voir Firewall.ProgramRules) ----
+
+    public List<Firewall.ProgramBlockSetting> BlockedPrograms { get; set; } = [];
+
     // ---- Coupe-circuit VPN (voir Firewall.VpnKillSwitch) ----
 
     /// <summary>Nom de la carte réseau du VPN dans Windows (« Mullvad », « ProtonVPN », « wg0 »…).</summary>

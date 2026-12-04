@@ -33,7 +33,7 @@ public static class SessionCleanup
 {
     /// <param name="killSwitch">Le coupe-circuit VPN : retiré lui aussi, sinon un PC redémarré sans VPN resterait sans Internet.</param>
     public static CleanupResult Run(WindowsFirewallBlocker firewall, FirewallLogging logging, WindowsDnsRedirect redirect, HostsFileBlocker hosts,
-                                    VpnKillSwitchFirewall? killSwitch = null)
+                                    VpnKillSwitchFirewall? killSwitch = null, ProgramFirewall? programs = null)
     {
         var errors = new List<string>();
         int rules = 0, hostsEntries = 0;
@@ -41,6 +41,9 @@ public static class SessionCleanup
 
         try { rules = firewall.RemoveAll(); }
         catch (Exception ex) { errors.Add("Pare-feu : " + ex.Message); }
+
+        try { if (programs is not null) rules += programs.RemoveAll(); }
+        catch (Exception ex) { errors.Add("Programmes bloqués : " + ex.Message); }
 
         try { if (killSwitch is not null) rules += killSwitch.Disengage(); }
         catch (Exception ex) { errors.Add("Coupe-circuit VPN : " + ex.Message); }

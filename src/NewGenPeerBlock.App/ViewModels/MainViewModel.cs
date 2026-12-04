@@ -64,6 +64,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Settings = new SettingsViewModel(_settings, IsAdmin, protectionInPlace: () => ProtectionActive || KillSwitch!.Engaged,
             save: () => _settings.Save(AppPaths.SettingsFile), setStatus);
         KillSwitch = new KillSwitchViewModel(_settings, IsAdmin, SaveSettings, setStatus, ShowError);
+        Programs = new ProgramsViewModel(_settings, IsAdmin, () => ProtectionActive, SaveSettings, setStatus, ShowError);
         KillSwitch.NoticeRaised += (title, text) => NoticeRaised?.Invoke(title, text);
         KillSwitch.EngagedChanged += Settings.SyncStartupTask; // la tâche de nettoyage doit le retirer au prochain démarrage
 
@@ -129,6 +130,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public WhitelistViewModel Whitelist { get; }
     public SettingsViewModel Settings { get; }
     public KillSwitchViewModel KillSwitch { get; }
+    public ProgramsViewModel Programs { get; }
 
     /// <summary>La barre de chargement, en bas de la fenêtre, pour tout ce qui prend du temps.</summary>
     public ProgressViewModel Progress { get; } = new();
@@ -176,6 +178,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             bool first = _protectionWas is null;
             _protectionWas = ProtectionActive;
             if (!first || ProtectionActive) Settings.SyncStartupTask();
+            _ = Programs?.SyncAsync(); // les programmes bloqués suivent la protection
         }
         OnPropertyChanged(nameof(ProtectionActive));
         OnPropertyChanged(nameof(ProtectionText));
@@ -270,6 +273,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             ShowError(ex);
         }
+
+        // Des programmes à bloquer maintenant, ou des règles restées d'avant à retirer.
+        await Programs.SyncAsync();
 
         // 3. Lance la surveillance.
         await Monitoring.StartAsync();
@@ -429,6 +435,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task OnClockAsync()
     {
+        // Une plage horaire commence ou finit : les règles des programmes suivent.
+        await Programs.SyncAsync();
+
         // « Autoriser le web 15 min » est fini : le pare-feu rebloque le web.
         if (_settings.AllowWebUntil is DateTime until && until <= DateTime.Now)
         {

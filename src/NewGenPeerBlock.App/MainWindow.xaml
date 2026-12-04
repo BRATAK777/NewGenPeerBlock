@@ -858,6 +858,92 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- ============ PROGRAMMES (privés d'Internet, toujours ou par plage horaire) ============ -->
+            <TabItem Tag="&#xE7FC;" Header="Programmes" DataContext="{Binding Programs}">
+                <DockPanel Margin="0,4,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Command="{Binding AddCommand}" Style="{StaticResource AccentButton}" VerticalAlignment="Top">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Ajouter un programme" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                       Text="Prive un programme d'Internet, tout le temps ou pendant une plage horaire : un jeu le soir en semaine, un logiciel qui envoie des statistiques… Deux règles du pare-feu par programme (sortant et entrant), posées quand la protection est activée et retirées avec elle. Les plages horaires sont suivies tant que NewGenPeerBlock est ouvert."/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Style="{StaticResource Card}" Padding="18,14" Visibility="{Binding HasNoRows, Converter={StaticResource BoolToVisibility}}"
+                            DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Text="Aucun programme. « Ajouter un programme » puis choisis son fichier .exe (dans C:\Program Files, le plus souvent)."/>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,6,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}" VerticalAlignment="Top" Margin="0,3,12,0"
+                                                      ToolTip="Décoché : le programme garde Internet, sans le retirer de la liste"/>
+                                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"/>
+                                                <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                <TextBlock Text="Ce fichier n'existe plus : le programme a peut-être été mis à jour ou déplacé." Foreground="{DynamicResource WarningBrush}"
+                                                           Visibility="{Binding FileMissing, Converter={StaticResource BoolToVisibility}}" Margin="0,2,0,0"/>
+                                                <TextBlock Text="{Binding StateText}" Margin="0,6,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding BlockedNow}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsValid}" Value="False">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="Bloqué" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <ComboBox Width="200" ItemsSource="{x:Static vm:ProgramRowViewModel.ModeChoices}" DisplayMemberPath="Label"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding Mode}"/>
+                                                <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="{Binding IsScheduled, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="de" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <TextBox Width="64" Text="{Binding From}" ToolTip="Début, par exemple 22:00"/>
+                                                    <TextBlock Text="à" VerticalAlignment="Center" Margin="6,0"/>
+                                                    <TextBox Width="64" Text="{Binding To}" ToolTip="Fin, par exemple 07:00 (le lendemain si c'est plus tôt)"/>
+                                                    <ComboBox Width="170" Margin="8,0,0,0" ItemsSource="{x:Static vm:ProgramRowViewModel.DayChoices}" DisplayMemberPath="Label"
+                                                              SelectedValuePath="Value" SelectedValue="{Binding Days}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Button Grid.Column="3" Style="{StaticResource SmallButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" ToolTip="Retirer de la liste (le programme retrouve Internet)">
+                                                <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
             <!-- ============ LISTE BLANCHE ============ -->
             <TabItem Tag="&#xE73E;" Header="Liste blanche" DataContext="{Binding Whitelist}">
                 <Grid Margin="0,4,0,0">
