@@ -1,0 +1,205 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Threading;
+using NewGenPeerBlock.Core.Firewall;
+using NewGenPeerBlock.Core.Lists;
+
+namespace NewGenPeerBlock.App.ViewModels;
+
+/// <summary>Une ligne de l'onglet « Paquets bloqués ».</summary>
+public sealed record BlockedPacketRow(DateTime Time, string Direction, string Protocol, string Remote, string RemoteIp,
+                                      string LocalPort, string Process, string Lists)
+{
+    /// <summary>Bloqué par une de nos listes (sinon : refusé par Windows pour une autre raison).</summary>
+    public bool IsOurs => Lists.Length > 0;
+    public string TimeText => Time.ToString("HH:mm:ss");
+}
+
+/// <summary>
+/// Onglet « Paquets bloqués » : la preuve que le blocage a eu lieu. Le pare-feu Windows note chaque paquet
+/// qu'il refuse dans <c>pfirewall.log</c> (allumé avec la protection, voir <see cref="FirewallLogging"/>) ;
+/// on lit ce fichier toutes les 2 secondes et on retrouve, pour chaque adresse, la liste et le nom de la plage
+/// (« level1 · FBI »). Contrairement à l'onglet Connexions, on voit aussi l'UDP et les paquets entrants.
+/// Lire ce journal demande les droits administrateur.
+/// </summary>
+public sealed class BlockedPacketsViewModel : ObservableObject
+{
+    private const int MaxRows = 500;
+    private const string Outgoing = "Sortant";
+
+    private readonly Func<ThreatDatabase> _database;
+    private readonly Func<bool> _loggingEnabled;
+    private readonly bool _isAdmin;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Dictionary<int, string> _processNames = [];
+    private readonly List<BlockedPacketRow> _others = []; // refusés par Windows, montrés seulement sur demande
+
+    private FirewallLogReader? _reader;
+    private bool _reading;
+    private bool _showOthers;
+    private int _ourCount;
+    private int _otherCount;
+    private string? _error;
+
+    public BlockedPacketsViewModel(Func<ThreatDatabase> database, Func<bool> loggingEnabled, bool isAdmin)
+    {
+        _database = database;
+        _loggingEnabled = loggingEnabled;
+        _isAdmin = isAdmin;
+        ClearCommand = new RelayCommand(Clear);
+        _timer.Tick += async (_, _) => await ReadAsync();
+    }
+
+    public ObservableCollection<BlockedPacketRow> Packets { get; } = [];
+
+    public RelayCommand ClearCommand { get; }
+
+    /// <summary>Les compteurs du tableau de bord (paquets bloqués par nos listes seulement).</summary>
+    public PacketStats Stats { get; } = new();
+
+    /// <summary>De nouveaux paquets ont été comptés, ou le journal a été effacé.</summary>
+    public event Action? StatsChanged;
+
+    /// <summary>Des paquets viennent d'être bloqués par nos listes (pour la notification et le clignotement de l'icône).</summary>
+    public event Action<IReadOnlyList<BlockedPacketRow>>? PacketsBlocked;
+
+    /// <summary>Montrer aussi les paquets refusés par Windows pour d'autres raisons (règles par défaut, autres logiciels).</summary>
+    public bool ShowOthers
+    {
+        get => _showOthers;
+        set
+        {
+            if (!Set(ref _showOthers, value)) return;
+            Packets.Clear();
+            foreach (var row in _ours.Concat(value ? _others : []).OrderByDescending(r => r.Time).Take(MaxRows))
+                Packets.Add(row);
+        }
+    }
+
+    private readonly List<BlockedPacketRow> _ours = [];
+
+    public int OurCount { get => _ourCount; private set => Set(ref _ourCount, value); }
+
+    /// <summary>Ce que l'onglet fait en ce moment, ou pourquoi il ne montre rien.</summary>
+    public string Status =>
+        !_isAdmin ? "Lire le journal du pare-feu demande les droits administrateur : « Relancer en administrateur » en haut."
+        : !_loggingEnabled() ? "Le journal s'allume avec la protection : active-la pour voir les paquets bloqués par tes listes."
+        : _error is not null ? "Journal du pare-feu illisible : " + _error
+        : $"{_ourCount:N0} paquet(s) bloqué(s) par tes listes · {_otherCount:N0} autre(s) refusé(s) par Windows · {_reader?.Path}";
+
+    public void Start()
+    {
+        _timer.Start();
+        _ = ReadAsync();
+    }
+
+    public void Stop() => _timer.Stop();
+
+    private void Clear()
+    {
+        _ours.Clear();
+        _others.Clear();
+        Packets.Clear();
+        OurCount = 0;
+        _otherCount = 0;
+        Stats.Clear();
+        StatsChanged?.Invoke();
+        OnPropertyChanged(nameof(Status));
+    }
+
+    private async Task ReadAsync()
+    {
+        if (_reading) return;
+        if (!_isAdmin || !_loggingEnabled())
+        {
+            OnPropertyChanged(nameof(Status));
+            return;
+        }
+        _reading = true;
+        try
+        {
+            var database = _database();
+            var rows = await Task.Run(() =>
+            {
+                _reader ??= new FirewallLogReader(FindLogFile());
+                return _reader.ReadNew().Select(p => new BlockedPacketRow(
+                        p.Time,
+                        p.Outgoing ? Outgoing : "Entrant",
+                        p.Protocol,
+                        p.RemotePort is int port ? p.Remote.WithPort(port) : p.Remote.ToString(),
+                        p.Remote.ToString(),
+                        p.LocalPort?.ToString() ?? "",
+                        p.ProcessId is int pid ? ProcessName(pid) : "",
+                        database.Describe(p.Remote)))
+                    .ToList();
+            });
+            _error = null;
+            foreach (var row in rows)
+            {
+                var list = row.IsOurs ? _ours : _others;
+                list.Add(row);
+                if (list.Count > MaxRows) list.RemoveAt(0);
+                if (row.IsOurs)
+                {
+                    OurCount++;
+                    Stats.Add(row.Time, row.Lists, row.Process, row.Protocol, row.Direction == Outgoing, row.RemoteIp);
+                }
+                else _otherCount++;
+                if (row.IsOurs || ShowOthers)
+                {
+                    Packets.Insert(0, row);
+                    if (Packets.Count > MaxRows) Packets.RemoveAt(Packets.Count - 1);
+                }
+            }
+            var ours = rows.Where(r => r.IsOurs).ToList();
+            if (ours.Count > 0)
+            {
+                StatsChanged?.Invoke();
+                PacketsBlocked?.Invoke(ours);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _reading = false;
+            OnPropertyChanged(nameof(Status));
+        }
+    }
+
+    /// <summary>Le fichier réglé dans le pare-feu (le même pour les trois profils d'habitude), sinon celui de Windows par défaut.</summary>
+    private static string FindLogFile()
+    {
+        try
+        {
+            return FirewallLogging.LogFiles().FirstOrDefault() ?? FirewallLogging.DefaultLogFile;
+        }
+        catch (InvalidOperationException)
+        {
+            return FirewallLogging.DefaultLogFile;
+        }
+    }
+
+    /// <summary>Le nom du programme d'après son numéro (gardé : le programme peut s'être fermé depuis).</summary>
+    private string ProcessName(int pid)
+    {
+        lock (_processNames)
+        {
+            if (_processNames.TryGetValue(pid, out string? name)) return name;
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                name = pid == 4 ? "System" : process.ProcessName;
+            }
+            catch (ArgumentException)
+            {
+                name = $"PID {pid}";
+            }
+            _processNames[pid] = name;
+            return name;
+        }
+    }
+}

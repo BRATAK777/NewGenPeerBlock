@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Remplit le dossier cache-initial/ (à la racine) avec toutes les listes par défaut, IP et domaines.
+    À lancer avant un build, pour que l'exe contienne des listes récentes :
+        dotnet run (option project) tools/SeedLists
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NewGenPeerBlock.Core\NewGenPeerBlock.Core.csproj" />
+  </ItemGroup>
+
+</Project>

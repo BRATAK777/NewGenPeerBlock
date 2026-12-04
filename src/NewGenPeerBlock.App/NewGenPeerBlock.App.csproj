@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewGenPeerBlock.Core\NewGenPeerBlock.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>NewGenPeerBlock</AssemblyName>
+    <RootNamespace>NewGenPeerBlock.App</RootNamespace>
+    <Product>NewGenPeerBlock</Product>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\tesseract.ico</ApplicationIcon>
+    <!-- WinForms uniquement pour l'icône de la barre des tâches (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Évite les conflits de noms WPF / WinForms (Application, MessageBox, Color…). -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Listes livrées avec le logiciel : le dossier lists/ à la racine du projet est copié à côté de l'exe. -->
+    <None Include="..\..\lists\**\*" Exclude="..\..\lists\README.md" Link="lists\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Cache initial : toutes les listes par défaut téléchargées avant le build (tools/SeedLists), copiées à côté de l'exe. -->
+    <None Include="..\..\cache-initial\**\*" Link="cache-initial\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\tesseract.ico" />
+    <Resource Include="Assets\tesseract-off.ico" />
+    <Resource Include="Assets\tesseract.png" />
+    <Resource Include="Assets\tesseract-off.png" />
+  </ItemGroup>
+
+</Project>
