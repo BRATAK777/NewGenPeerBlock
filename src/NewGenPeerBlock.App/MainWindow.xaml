@@ -336,6 +336,20 @@
                             </Border>
                         </UniformGrid>
 
+                        <!-- Rapport d'une page, pour le garder ou le montrer -->
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Padding="12,6"
+                                    Command="{Binding DataContext.ExportReportCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    ToolTip="Enregistre une page web avec ces chiffres, la carte, les classements et les alertes">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE749;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Exporter un rapport" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="Le rapport est une page web à garder, à joindre à un mail ou à imprimer en PDF depuis le navigateur."
+                                       Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                        </DockPanel>
+
                         <!-- Pourquoi c'est vide -->
                         <TextBlock Text="{Binding PacketsStatus}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,10"
                                    Visibility="{Binding HasNoData, Converter={StaticResource BoolToVisibility}}"/>

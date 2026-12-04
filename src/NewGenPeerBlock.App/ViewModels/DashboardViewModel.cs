@@ -84,7 +84,7 @@ public sealed class DashboardViewModel : ObservableObject
     private string _mapText = "";
 
     /// <summary>« depuis le 4 décembre » : les compteurs sont gardés d'un lancement à l'autre.</summary>
-    public string SinceText => Stats.Since is DateTime since ? $"depuis le {since:d MMMM yyyy}" : "";
+    public string SinceText => Stats.Since is DateTime since ? $"depuis le {Core.Reports.HtmlReport.Date(since)}" : "";
 
     /// <summary>Les listes cochées qui bloquent des adresses d'Amazon, Google… (calculées par <see cref="IpListsViewModel"/>).</summary>
     public ObservableCollection<StaleOverlap> StaleLists { get; }

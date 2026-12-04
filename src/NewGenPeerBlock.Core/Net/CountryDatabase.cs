@@ -129,12 +129,42 @@ public sealed class CountryDatabase
         return files.Count == 0 ? Empty : Parse(files.SelectMany(File.ReadLines));
     }
 
-    /// <summary>Le nom du pays en français (« États-Unis »), sinon le code.</summary>
+    /// <summary>
+    /// Noms français des codes que la carte (Natural Earth 1:110m) ne contient pas : petits pays, territoires,
+    /// et les codes propres aux registres (EU, AP). Les autres noms viennent de la carte.
+    /// </summary>
+    private static readonly Dictionary<string, string> SmallCountries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AD"] = "Andorre", ["AG"] = "Antigua-et-Barbuda", ["AI"] = "Anguilla", ["AP"] = "Asie-Pacifique",
+        ["AQ"] = "Antarctique", ["AS"] = "Samoa américaines", ["AW"] = "Aruba", ["AX"] = "Åland",
+        ["BB"] = "Barbade", ["BH"] = "Bahreïn", ["BL"] = "Saint-Barthélemy", ["BM"] = "Bermudes",
+        ["BQ"] = "Pays-Bas caribéens", ["CK"] = "Îles Cook", ["CV"] = "Cap-Vert", ["CW"] = "Curaçao",
+        ["DM"] = "Dominique", ["EU"] = "Union européenne", ["FM"] = "Micronésie", ["FO"] = "Îles Féroé",
+        ["GD"] = "Grenade", ["GF"] = "Guyane", ["GG"] = "Guernesey", ["GI"] = "Gibraltar",
+        ["GP"] = "Guadeloupe", ["GS"] = "Géorgie du Sud", ["GU"] = "Guam", ["HK"] = "Hong Kong",
+        ["IM"] = "Île de Man", ["IO"] = "Territoire britannique de l'océan Indien", ["JE"] = "Jersey", ["KI"] = "Kiribati",
+        ["KM"] = "Comores", ["KN"] = "Saint-Christophe-et-Niévès", ["KY"] = "Îles Caïmans", ["LC"] = "Sainte-Lucie",
+        ["LI"] = "Liechtenstein", ["MC"] = "Monaco", ["MF"] = "Saint-Martin", ["MH"] = "Îles Marshall",
+        ["MO"] = "Macao", ["MP"] = "Îles Mariannes du Nord", ["MQ"] = "Martinique", ["MS"] = "Montserrat",
+        ["MT"] = "Malte", ["MU"] = "Maurice", ["MV"] = "Maldives", ["NF"] = "Île Norfolk",
+        ["NR"] = "Nauru", ["NU"] = "Niue", ["PF"] = "Polynésie française", ["PM"] = "Saint-Pierre-et-Miquelon",
+        ["PW"] = "Palaos", ["RE"] = "La Réunion", ["SC"] = "Seychelles", ["SG"] = "Singapour",
+        ["SH"] = "Sainte-Hélène", ["SM"] = "Saint-Marin", ["ST"] = "Sao Tomé-et-Principe", ["SX"] = "Saint-Martin (Pays-Bas)",
+        ["TC"] = "Îles Turques-et-Caïques", ["TK"] = "Tokelau", ["TO"] = "Tonga", ["TV"] = "Tuvalu",
+        ["VA"] = "Vatican", ["VC"] = "Saint-Vincent-et-les-Grenadines", ["VG"] = "Îles Vierges britanniques",
+        ["VI"] = "Îles Vierges des États-Unis", ["WF"] = "Wallis-et-Futuna", ["WS"] = "Samoa", ["YT"] = "Mayotte",
+    };
+
+    /// <summary>
+    /// Le nom d'un pays absent de la carte : la liste ci-dessus, sinon le nom anglais de Windows, sinon le code.
+    /// (Pas <c>RegionInfo.DisplayName</c> : selon le pays, il renvoie le nom dans la langue locale, « Россия », « 中国 ».)
+    /// </summary>
     public static string NameOf(string code)
     {
+        if (SmallCountries.TryGetValue(code, out string? name)) return name;
         try
         {
-            return new RegionInfo(code).DisplayName;
+            return new RegionInfo(code).EnglishName;
         }
         catch (ArgumentException)
         {

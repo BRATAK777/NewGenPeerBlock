@@ -7,6 +7,7 @@ using NewGenPeerBlock.Core.Firewall;
 using NewGenPeerBlock.Core.Lists;
 using NewGenPeerBlock.Core.Monitoring;
 using NewGenPeerBlock.Core.Net;
+using NewGenPeerBlock.Core.Reports;
 using NewGenPeerBlock.Core.Settings;
 
 namespace NewGenPeerBlock.App.ViewModels;
@@ -103,6 +104,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RestartAsAdminCommand = new RelayCommand(() => RestartAsAdmin(null));
         DisableEverythingCommand = new RelayCommand(DisableEverythingAsync, () => !IsBusy && !Domains.IsBusy, ShowError);
         ApplyChangesCommand = new RelayCommand(ApplyChangesAsync, () => !IsBusy && !Domains.IsBusy, ShowError);
+        ExportReportCommand = new RelayCommand(ExportReport, null, ShowError);
         ClearDomainsCommand = new RelayCommand(ClearDomainsCoreAsync,
             () => !IsBusy && !Domains.IsBusy && (Domains.BlockingActive || Domains.Sources.Any(s => s.Enabled)), ShowError);
     }
@@ -129,6 +131,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // ---- Commandes ----
     public RelayCommand ToggleBlockingCommand { get; }
+    public RelayCommand ExportReportCommand { get; }
     public RelayCommand UpdateListsCommand { get; }
     public RelayCommand OpenListManagerCommand { get; }
     public RelayCommand RestartAsAdminCommand { get; }
@@ -747,6 +750,44 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             ? $"Listes de domaines décochées : les {blocked:N0} domaines ne sont plus bloqués."
             : "Listes de domaines décochées : aucun domaine n'est bloqué.")
         + (Firewall.BlockingActive ? " Le pare-feu (adresses IP) reste actif." : "");
+
+    // ---- Rapport ----
+
+    /// <summary>
+    /// « Exporter un rapport » : une page HTML autonome (chiffres, graphique par jour, carte, classements, alertes),
+    /// enregistrée où l'utilisateur veut puis ouverte dans le navigateur, d'où il peut l'imprimer en PDF.
+    /// </summary>
+    private void ExportReport()
+    {
+        var now = DateTime.Now;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Exporter le rapport",
+            FileName = HtmlReport.FileName(now),
+            DefaultExt = ".html",
+            Filter = "Page web (*.html)|*.html",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        var input = new ReportInput
+        {
+            Now = now,
+            Stats = Packets.Stats,
+            Detections = Monitoring.Detections.ToList(),
+            ProtectionActive = ProtectionActive,
+            ActiveLists = IpLists.EnabledSources().Select(s => s.Name).ToList(),
+            BlockedAddresses = Firewall.BlockedAddresses,
+            BlockedDomains = Domains.BlockedDomainCount,
+            AllowedPorts = Firewall.BlockingActive && !Firewall.AllowedPorts.IsEmpty ? Firewall.AllowedPorts.Describe() : "",
+            Version = AppVersion,
+            CountryName = WorldMap.NameOf,
+            Map = WorldMap.ReportShapes(),
+        };
+        File.WriteAllText(dialog.FileName, HtmlReport.Build(input), new System.Text.UTF8Encoding(false));
+        StatusMessage = $"Rapport enregistré : {dialog.FileName}";
+        Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+    }
 
     // ---- Divers ----
 

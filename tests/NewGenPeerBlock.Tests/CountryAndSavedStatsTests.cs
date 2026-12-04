@@ -97,7 +97,7 @@ public class SavedPacketStatsTests
             Assert.Equal(3, after.Total);
             Assert.Equal(2, after.Outgoing);
             Assert.Equal(3, after.DistinctAddresses);
-            Assert.Equal(t, after.Since);
+            Assert.Equal(t.AddHours(-1), after.Since); // le plus ancien paquet, pas le premier reçu
             Assert.Equal(("US", 2), after.TopCountries()[0]);
             Assert.Equal(1, after.Countries["DE"]);
             Assert.Equal(("www.fbi.gov", 2), after.TopDomains()[0]);

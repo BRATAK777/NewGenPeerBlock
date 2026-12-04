@@ -47,7 +47,7 @@ public sealed class PacketStats
     {
         Total++;
         if (outgoing) Outgoing++;
-        Since ??= time;
+        if (Since is null || time < Since) Since = time; // le plus ancien, même si les paquets arrivent dans le désordre
         Increment(_perHour, new DateTime(time.Year, time.Month, time.Day, time.Hour, 0, 0));
         Increment(_protocols, protocol);
         if (process.Length > 0) Increment(_processes, process);

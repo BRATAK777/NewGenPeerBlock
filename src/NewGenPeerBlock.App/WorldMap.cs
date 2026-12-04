@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using NewGenPeerBlock.App.ViewModels;
 using NewGenPeerBlock.Core.Net;
+using NewGenPeerBlock.Core.Reports;
 
 namespace NewGenPeerBlock.App;
 
@@ -52,7 +53,7 @@ public static class WorldMap
     public const double Width = 720;
     public const double Height = 288;
 
-    private static readonly Lazy<IReadOnlyList<(string Code, string Name, Geometry Shape)>> Shapes = new(Load);
+    private static readonly Lazy<IReadOnlyList<(string Code, string Name, Geometry Shape, string Path)>> Shapes = new(Load);
 
     /// <summary>Nom français du pays : celui de Natural Earth, sinon celui de Windows, sinon le code.</summary>
     public static string NameOf(string code) =>
@@ -62,9 +63,13 @@ public static class WorldMap
     public static IReadOnlyList<MapCountry> CreateCountries() =>
         Shapes.Value.Select(s => new MapCountry(s.Code, s.Name, s.Shape)).ToList();
 
-    private static IReadOnlyList<(string, string, Geometry)> Load()
+    /// <summary>Les contours en texte, pour la carte SVG du rapport HTML (la syntaxe des chemins WPF est celle du SVG).</summary>
+    public static IReadOnlyList<MapShape> ReportShapes() =>
+        Shapes.Value.Select(s => new MapShape(s.Code, s.Name, s.Path)).ToList();
+
+    private static IReadOnlyList<(string, string, Geometry, string)> Load()
     {
-        var shapes = new List<(string, string, Geometry)>();
+        var shapes = new List<(string, string, Geometry, string)>();
         try
         {
             var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/world.txt"));
@@ -76,7 +81,7 @@ public static class WorldMap
                 if (parts.Length != 3) continue;
                 var geometry = Geometry.Parse(parts[2]);
                 geometry.Freeze();
-                shapes.Add((parts[0], parts[1], geometry));
+                shapes.Add((parts[0], parts[1], geometry, parts[2]));
             }
         }
         catch (Exception ex) when (ex is IOException or FormatException or InvalidOperationException)
