@@ -71,6 +71,20 @@ public sealed class DashboardViewModel : ObservableObject
     public ObservableCollection<BarRow> TopLists { get; } = [];
     public ObservableCollection<BarRow> TopRanges { get; } = [];
     public ObservableCollection<BarRow> TopProcesses { get; } = [];
+    public ObservableCollection<BarRow> TopCountries { get; } = [];
+
+    /// <summary>Les pays de la carte, colorés selon le nombre de paquets bloqués vers eux.</summary>
+    public IReadOnlyList<MapCountry> MapCountries { get; } = WorldMap.CreateCountries();
+
+    public double MapWidth => WorldMap.Width;
+    public double MapHeight => WorldMap.Height;
+
+    /// <summary>« 12 pays · le plus visé : États-Unis (62 %) ».</summary>
+    public string MapText { get => _mapText; private set => Set(ref _mapText, value); }
+    private string _mapText = "";
+
+    /// <summary>« depuis le 4 décembre » : les compteurs sont gardés d'un lancement à l'autre.</summary>
+    public string SinceText => Stats.Since is DateTime since ? $"depuis le {since:d MMMM yyyy}" : "";
 
     /// <summary>Les listes cochées qui bloquent des adresses d'Amazon, Google… (calculées par <see cref="IpListsViewModel"/>).</summary>
     public ObservableCollection<StaleOverlap> StaleLists { get; }
@@ -122,6 +136,8 @@ public sealed class DashboardViewModel : ObservableObject
         Fill(TopLists, Stats.TopLists());
         Fill(TopRanges, Stats.TopRanges());
         Fill(TopProcesses, Stats.TopProcesses());
+        Fill(TopCountries, Stats.TopCountries().Select(c => (WorldMap.NameOf(c.Name), c.Count)).ToList());
+        RefreshMap();
 
         var protocols = Stats.Protocols();
         ProtocolText = protocols.Count == 0 ? "" :
@@ -133,6 +149,28 @@ public sealed class DashboardViewModel : ObservableObject
         OnPropertyChanged(nameof(DistinctProcesses));
         OnPropertyChanged(nameof(HasData));
         OnPropertyChanged(nameof(HasNoData));
+        OnPropertyChanged(nameof(SinceText));
+    }
+
+    /// <summary>
+    /// Une seule couleur (l'accent du thème), plus ou moins opaque : échelle logarithmique, sinon le premier pays
+    /// (souvent les États-Unis) écrase tous les autres. Un pays sans paquet reste neutre.
+    /// </summary>
+    private void RefreshMap()
+    {
+        var counts = Stats.Countries;
+        int max = counts.Count == 0 ? 0 : counts.Values.Max();
+        foreach (var country in MapCountries)
+        {
+            int count = counts.GetValueOrDefault(country.Code);
+            country.Count = count;
+            country.Level = count == 0 ? 0 : 0.25 + 0.75 * Math.Log(1 + count) / Math.Log(1 + Math.Max(1, max));
+        }
+        var top = Stats.TopCountries(1);
+        int total = counts.Values.Sum();
+        MapText = counts.Count == 0
+            ? "Aucun pays pour l'instant : la carte se remplit avec les paquets bloqués."
+            : $"{counts.Count} pays · le plus visé : {WorldMap.NameOf(top[0].Name)} ({100.0 * top[0].Count / Math.Max(1, total):0} %)";
     }
 
     /// <summary>Barres proportionnelles au premier du classement (qui prend toute la largeur).</summary>

@@ -12,6 +12,9 @@ public static class AppPaths
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
     public static string DetectionLogFile => Path.Combine(DataDirectory, "detections.csv");
 
+    /// <summary>Les compteurs du tableau de bord, gardés d'un lancement à l'autre.</summary>
+    public static string StatsFile => Path.Combine(DataDirectory, "statistiques.json");
+
     /// <summary>Copie du fichier hosts d'origine, faite avant la première modification.</summary>
     public static string HostsBackupFile => Path.Combine(DataDirectory, "hosts.backup");
 

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using NewGenPeerBlock.Core.Firewall;
 using NewGenPeerBlock.Core.Lists;
 using NewGenPeerBlock.Core.Net;
+using NewGenPeerBlock.Core.Settings;
 
 namespace NewGenPeerBlock.App.ViewModels;
 
@@ -16,6 +17,12 @@ public sealed record BlockedPacketRow(DateTime Time, string Direction, string Pr
     private string _domain = "";
 
     public NetAddress Address { get; init; }
+
+    /// <summary>Code ISO du pays de l'adresse (« US »), d'après les registres Internet ; vide si inconnu.</summary>
+    public string Country { get; init; } = "";
+
+    /// <summary>Nom du pays pour la colonne « Pays ».</summary>
+    public string CountryName => Country.Length == 0 ? "" : WorldMap.NameOf(Country);
 
     /// <summary>Le nom de domaine de l'adresse (« www.fbi.gov »), rempli dès qu'il est connu, parfois après coup.</summary>
     public string Domain
@@ -52,7 +59,10 @@ public sealed class BlockedPacketsViewModel : ObservableObject
     private readonly Func<bool> _loggingEnabled;
     private readonly bool _isAdmin;
     private readonly DomainNames _names;
+    private readonly Func<NetAddress, string?> _countryOf;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool _fillPending;
+    private bool _statsDirty;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Dictionary<int, string> _processNames = [];
     private readonly List<BlockedPacketRow> _others = []; // refusés par Windows, montrés seulement sur demande
@@ -64,9 +74,15 @@ public sealed class BlockedPacketsViewModel : ObservableObject
     private int _otherCount;
     private string? _error;
 
-    public BlockedPacketsViewModel(Func<ThreatDatabase> database, Func<bool> loggingEnabled, bool isAdmin, DomainNames names)
+    public BlockedPacketsViewModel(Func<ThreatDatabase> database, Func<bool> loggingEnabled, bool isAdmin, DomainNames names,
+                                   Func<NetAddress, string?> countryOf)
     {
         _names = names;
+        _countryOf = countryOf;
+        // Les compteurs du tableau de bord reprennent là où ils en étaient (enregistrés toutes les 30 s et à la fermeture).
+        Stats.Load(AppPaths.StatsFile);
+        OurCount = Stats.Total;
+        _saveTimer.Tick += (_, _) => SaveStats();
         // Un nom arrive après coup (cache de Windows, DNS inverse) : les lignes encore sans nom sont complétées.
         var dispatcher = System.Windows.Application.Current?.Dispatcher;
         names.Updated += () =>
@@ -122,10 +138,23 @@ public sealed class BlockedPacketsViewModel : ObservableObject
     public void Start()
     {
         _timer.Start();
+        _saveTimer.Start();
         _ = ReadAsync();
     }
 
-    public void Stop() => _timer.Stop();
+    public void Stop()
+    {
+        _timer.Stop();
+        _saveTimer.Stop();
+        SaveStats();
+    }
+
+    private void SaveStats()
+    {
+        if (!_statsDirty) return;
+        _statsDirty = false;
+        Stats.Save(AppPaths.StatsFile, DateTime.Now);
+    }
 
     private void Clear()
     {
@@ -135,6 +164,8 @@ public sealed class BlockedPacketsViewModel : ObservableObject
         OurCount = 0;
         _otherCount = 0;
         Stats.Clear();
+        _statsDirty = true;
+        SaveStats();
         StatsChanged?.Invoke();
         OnPropertyChanged(nameof(Status));
     }
@@ -168,6 +199,7 @@ public sealed class BlockedPacketsViewModel : ObservableObject
                     {
                         Address = p.Remote,
                         Domain = _names.Find(p.Remote)?.Text ?? "",
+                        Country = _countryOf(p.Remote) ?? "",
                     })
                     .ToList();
             });
@@ -181,7 +213,9 @@ public sealed class BlockedPacketsViewModel : ObservableObject
                 {
                     if (row.Domain.Length == 0) _names.Resolve(row.Address);
                     OurCount++;
-                    Stats.Add(row.Time, row.Lists, row.Process, row.Protocol, row.Direction == Outgoing, row.RemoteIp);
+                    Stats.Add(row.Time, row.Lists, row.Process, row.Protocol, row.Direction == Outgoing, row.RemoteIp,
+                              row.Country, row.Domain.StartsWith('≈') ? null : row.Domain);
+                    _statsDirty = true;
                 }
                 else _otherCount++;
                 if (row.IsOurs || ShowOthers)

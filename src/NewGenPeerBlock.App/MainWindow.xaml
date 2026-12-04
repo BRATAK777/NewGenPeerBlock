@@ -297,6 +297,7 @@
                                         <TextBlock Text="Paquets bloqués" Style="{StaticResource Muted}" Margin="0,0,28,0"/>
                                         <TextBlock Text="{Binding Total, StringFormat={}{0:N0}}" FontFamily="{StaticResource TitleFont}" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                         <TextBlock Text="par tes listes, d'après le pare-feu" Style="{StaticResource Muted}" FontSize="11"/>
+                                        <TextBlock Text="{Binding SinceText}" Style="{StaticResource Muted}" FontSize="11"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -394,6 +395,63 @@
                                         HorizontalAlignment="Left" Margin="0,6,0,0"
                                         Visibility="{Binding HasMoreStale, Converter={StaticResource BoolToVisibility}}"/>
                             </StackPanel>
+                        </Border>
+
+                        <!-- Carte du monde : pays des adresses bloquées (registres Internet), contours Natural Earth -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="16,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="260"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <DockPanel>
+                                        <TextBlock Text="Pays des adresses bloquées" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding MapText}" Style="{StaticResource Muted}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+                                    </DockPanel>
+                                    <Viewbox Stretch="Uniform" Margin="0,10,0,0" MaxHeight="300">
+                                        <ItemsControl ItemsSource="{Binding MapCountries}" Width="{Binding MapWidth}" Height="{Binding MapHeight}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><Grid/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Path Data="{Binding Shape}" ToolTip="{Binding Tip}" StrokeLineJoin="Round">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Setter Property="Fill" Value="{DynamicResource Panel2Brush}"/>
+                                                                <Setter Property="Stroke" Value="{DynamicResource LineBrush}"/>
+                                                                <Setter Property="StrokeThickness" Value="0.5"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasData}" Value="True">
+                                                                        <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                                                        <Setter Property="Opacity" Value="{Binding Level}"/>
+                                                                    </DataTrigger>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter Property="Stroke" Value="{DynamicResource TextBrush}"/>
+                                                                        <Setter Property="StrokeThickness" Value="1"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Viewbox>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <TextBlock Text="moins" Style="{StaticResource Muted}" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <Rectangle Width="18" Height="8" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource AccentBrush}" Opacity="0.25"/><Rectangle Width="18" Height="8" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource AccentBrush}" Opacity="0.45"/><Rectangle Width="18" Height="8" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource AccentBrush}" Opacity="0.65"/><Rectangle Width="18" Height="8" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource AccentBrush}" Opacity="0.85"/><Rectangle Width="18" Height="8" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource AccentBrush}" Opacity="1"/>
+                                        <TextBlock Text="plus de paquets bloqués" Style="{StaticResource Muted}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                               Text="Pays du titulaire de chaque adresse, d'après les registres Internet (RIPE, ARIN, APNIC, LACNIC, AFRINIC) : un hébergeur américain peut avoir ses serveurs en Europe."/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Pays les plus visés" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <ItemsControl ItemsSource="{Binding TopCountries}" ItemTemplate="{StaticResource BarRowTemplate}"/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
 
                         <!-- Classements -->
@@ -565,6 +623,7 @@
                             <DataGridTextColumn Header="Protocole" Binding="{Binding Protocol}" Width="85"/>
                             <DataGridTextColumn Header="Adresse distante" Binding="{Binding Remote}" Width="1.2*"/>
                             <DataGridTextColumn Header="Domaine" Binding="{Binding Domain}" Width="1.4*"/>
+                            <DataGridTextColumn Header="Pays" Binding="{Binding CountryName}" Width="0.8*"/>
                             <DataGridTextColumn Header="Port local" Binding="{Binding LocalPort}" Width="85"/>
                             <DataGridTextColumn Header="Processus" Binding="{Binding Process}" Width="*"/>
                             <DataGridTextColumn Header="Liste(s) · plage" Binding="{Binding Lists}" Width="2*"/>

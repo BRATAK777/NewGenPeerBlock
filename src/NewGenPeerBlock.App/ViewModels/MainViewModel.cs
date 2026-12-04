@@ -55,7 +55,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Profiles = new ProfilesViewModel(AllLists, IpLists.Sources, onPreviewChanged: RaiseProtectionChanged,
             () => IsBusy || Domains.IsBusy, ApplyPresetAsync, ShowError);
         Monitoring = new MonitoringViewModel(() => IpLists.Database, () => IpLists.Whitelist, () => Firewall.BlockingActive, setStatus, Names);
-        Packets = new BlockedPacketsViewModel(() => IpLists.Database, () => Firewall.LoggingEnabled, IsAdmin, Names);
+        Packets = new BlockedPacketsViewModel(() => IpLists.Database, () => Firewall.LoggingEnabled, IsAdmin, Names,
+            address => _countries.Find(address));
         Domains.NameResolved += Names.Remember;
         Dashboard = new DashboardViewModel(Packets, Monitoring, IpLists);
         Whitelist = new WhitelistViewModel(_settings, () => IsBusy, OnWhitelistChangedAsync, ShowError);
@@ -108,6 +109,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Le nom de domaine derrière chaque adresse IP (filtre DNS, cache de Windows, DNS inverse).</summary>
     public DomainNames Names { get; } = new();
+
+    /// <summary>Le pays de chaque adresse, d'après les registres Internet (chargé en arrière-plan au démarrage).</summary>
+    private volatile CountryDatabase _countries = CountryDatabase.Empty;
 
     // ---- Les parties de la fenêtre ----
     public IpListsViewModel IpLists { get; }
@@ -279,6 +283,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // Les listes officielles d'Amazon, Google… (une fois par semaine) pour repérer les listes périmées.
         await IpLists.CheckStaleListsAsync(download: true);
 
+        // Le pays des adresses (carte du tableau de bord), sans bloquer le reste.
+        _ = LoadCountriesAsync();
+
         // Un blocage resté en place alors que plus rien n'est coché (changement enregistré sans être appliqué,
         // par exemple sans les droits administrateur) : on le dit, sinon le logo bleu ne s'explique pas.
         if (Firewall.BlockingActive && !IpLists.Sources.Any(s => s.Enabled))
@@ -363,6 +370,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IpLists.RebuildDatabase();
         Domains.Recount();
         return ipLists.Concat(domainLists).Count(s => s.HasError);
+    }
+
+    // ---- Pays des adresses ----
+
+    /// <summary>
+    /// Charge les fichiers des registres Internet déjà en cache, puis télécharge ceux qui manquent ou ont plus d'un mois
+    /// (environ 45 Mo pour les cinq). Un échec garde l'ancienne version : la carte reste juste moins à jour.
+    /// </summary>
+    private async Task LoadCountriesAsync()
+    {
+        try
+        {
+            _countries = await Task.Run(() => CountryDatabase.LoadCache(AppPaths.CacheDirectory));
+            var outdated = CountryDatabase.Outdated(AppPaths.CacheDirectory, DateTime.Now).ToList();
+            if (outdated.Count == 0) return;
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("NewGenPeerBlock");
+            int failed = 0;
+            await Task.WhenAll(outdated.Select(async s =>
+            {
+                try { await CountryDatabase.DownloadAsync(http, AppPaths.CacheDirectory, s.Registry, s.Url); }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException or TaskCanceledException) { Interlocked.Increment(ref failed); }
+            }));
+            _countries = await Task.Run(() => CountryDatabase.LoadCache(AppPaths.CacheDirectory));
+            if (failed > 0) StatusMessage = $"Pays des adresses : {failed} registre(s) Internet injoignable(s), la carte sera complétée plus tard.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = "Pays des adresses indisponibles : " + ex.Message;
+        }
     }
 
     // ---- Minuterie : web temporaire, mises à jour, historique ----

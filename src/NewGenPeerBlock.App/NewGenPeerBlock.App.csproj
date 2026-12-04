@@ -37,6 +37,7 @@
     <Resource Include="Assets\tesseract-off.ico" />
     <Resource Include="Assets\tesseract.png" />
     <Resource Include="Assets\tesseract-off.png" />
+    <Resource Include="Assets\world.txt" />
   </ItemGroup>
 
 </Project>
