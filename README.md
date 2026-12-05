@@ -174,3 +174,7 @@ publication et installateur, téléchargeables dans l'onglet *Actions* du dépô
 - Signature de l'exe (certificat de signature de code), pour éviter l'avertissement SmartScreen
 - Plages horaires appliquées même appli fermée (tâches planifiées)
 - Détection du DNS chiffré en QUIC (UDP 443) et des services DoH inconnus (par leur nom de domaine)
+
+## Licence
+
+MIT : voir [LICENSE](LICENSE). Tu peux réutiliser, modifier et redistribuer le code, à condition de garder la mention de copyright.
